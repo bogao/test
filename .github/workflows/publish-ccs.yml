@@ -7,7 +7,7 @@ on:
       version:
         description: 'npm version'
         required: true
-        default: '1.1.0'
+        default: '1.0.0'
         type: string
       ref:
         description: 'onegbnet/ccs commit that holds tex-engine/'
@@ -43,7 +43,6 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           mkdir -p /tmp/publish
-          cp -r ccs/* /tmp/publish/
           cp -r assets/* /tmp/publish/
           cat > /tmp/publish/package.json <<EOF
           {
