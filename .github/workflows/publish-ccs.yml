@@ -1,77 +1,59 @@
 name: Publish @pckgs/ccs to npm
 
-# Triggered manually from the Actions UI or via REST API dispatch (which is
-# what `npm run publish:release` in the ccs source repo does). The workflow
-# reads ccs/ subdir contents (whatever the most recent ccs publish:test
-# pushed there) + ccs-publish-meta/{README.md, LICENSE}, wraps them as the
-# @pckgs/ccs npm package with an auto-bumped patch version, and publishes
-# to npm via OIDC trusted publishing — no static npm token needed.
-
+# 原有内容（本仓 ccs/）加上 onegbnet/ccs 的大资产 tex-engine/，发成 @pckgs/ccs。只在大资产换版时手动跑。
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Override version (leave empty to auto-bump patch from npm latest)'
-        required: false
+        description: 'npm version'
+        required: true
+        default: '1.1.0'
+        type: string
+      ref:
+        description: 'onegbnet/ccs commit that holds tex-engine/'
+        required: true
+        default: 'd82ca9bb9585142ebdee3203432d5ade33acfb84'
         type: string
 
 permissions:
-  id-token: write    # for npm OIDC trusted publishing
+  id-token: write
   contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout bogao/test
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: '20'
+          repository: onegbnet/ccs
+          ref: ${{ inputs.ref }}
+          path: assets
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Use latest npm (≥11.5.1 required for OIDC trusted publishing)
-        run: npm install -g npm@latest
-
-      - name: Compute next version
-        id: ver
-        run: |
-          INPUT="${{ inputs.version }}"
-          if [ -n "$INPUT" ]; then
-            NEW="$INPUT"
-            echo "Using user-provided version: $NEW"
-          else
-            CURRENT=$(npm view @pckgs/ccs dist-tags.latest 2>/dev/null || echo "0.0.0")
-            IFS='.' read -ra V <<< "$CURRENT"
-            NEW="${V[0]}.${V[1]}.$((${V[2]} + 1))"
-            echo "Auto-bump: $CURRENT → $NEW"
-          fi
-          echo "version=$NEW" >> "$GITHUB_OUTPUT"
+      - run: npm install -g npm@latest
 
       - name: Assemble package directory
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           mkdir -p /tmp/publish
           cp -r ccs/* /tmp/publish/
+          cp -r assets/tex-engine /tmp/publish/
           cat > /tmp/publish/package.json <<EOF
           {
             "name": "@pckgs/ccs",
-            "version": "${{ steps.ver.outputs.version }}",
+            "version": "$VERSION",
             "description": "Common Components — shared browser modules.",
             "license": "MIT",
-            "repository": {
-              "type": "git",
-              "url": "git+https://github.com/bogao/test.git"
-            },
-            "publishConfig": {
-              "access": "public",
-              "provenance": true
-            }
+            "repository": { "type": "git", "url": "git+https://github.com/bogao/test.git" },
+            "publishConfig": { "access": "public", "provenance": true }
           }
           EOF
-          echo "=== Package contents ==="
-          find /tmp/publish -type f | sort
 
-      - name: npm publish
-        run: cd /tmp/publish && npm publish
+      - run: cd /tmp/publish && npm publish
