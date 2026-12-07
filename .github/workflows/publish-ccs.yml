@@ -12,7 +12,7 @@ on:
       ref:
         description: 'onegbnet/ccs commit that holds tex-engine/'
         required: true
-        default: 'd82ca9bb9585142ebdee3203432d5ade33acfb84'
+        default: 'assets'
         type: string
 
 permissions:
