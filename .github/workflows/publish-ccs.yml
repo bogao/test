@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p /tmp/publish
           cp -r ccs/* /tmp/publish/
-          cp -r assets/tex-engine /tmp/publish/
+          cp -r assets/* /tmp/publish/
           cat > /tmp/publish/package.json <<EOF
           {
             "name": "@pckgs/ccs",
